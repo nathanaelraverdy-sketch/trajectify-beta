@@ -136,6 +136,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .depart input:active::-webkit-slider-thumb{scale:1.15}.depart input:active::-moz-range-thumb{scale:1.15}
 .m .depart{left:calc(24px - var(--g))!important;width:calc(342px + 2*var(--g))!important;height:88px;padding:10px 20px 2px;border-radius:26px;flex-wrap:wrap;gap:0;justify-content:space-between;font-size:16px}.m .depart output{order:0;font-size:20px}.m .depart input{--t:34px;flex:1 0 100%}
 .avis{bottom:92px}
+/* Safari sur iPhone colore ses barres d'après ce qui est fixé au bord de l'écran : voir teindreBords */
+.lisiere{display:none;position:fixed;z-index:21;left:0;right:0;top:0;height:4px;transition:background-color .6s}.lisiere.bas{top:auto;bottom:0}@media(hover:none){.lisiere{display:block}}
 /* Une étape devient la suivante : ses formes sont peintes dessous par reprises.js, ses textes s'effacent, les nouveaux arrivent à la fin */
 #app .rideau.dessous{z-index:auto}#app .reprise,#app .reprise::before{background:none}
 .reprise .flot,.reprise .dyn2>path:nth-of-type(odd),.reprise circle[fill="#ff5a36"],.reprise .tr,.reprise .ap,.reprise .pt{visibility:hidden}
@@ -149,6 +151,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 <main id="app"></main>
 <nav class="etapes" id="etapes" aria-label="Trajectify" hidden><button type="button" class="rond" id="prec"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="points" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="bouton" id="suiv">Continuer</button></nav>
 <div class="fond" id="fond" hidden></div>
+<div class="lisiere" aria-hidden="true"></div><div class="lisiere bas" aria-hidden="true"></div>
 <div class="avis" id="avis" role="status"></div>
 <template id="t1440"><section class="s1" style="height:900px"><svg width="1440" height="900" viewBox="0 0 1440 900" style="left:0;top:0" aria-hidden="true"><defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--haut)"/><stop offset=".35" stop-color="var(--milieu)"/><stop offset="1" stop-color="var(--creux)"/></linearGradient><linearGradient id="pc" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--nappe)"/><stop offset="1" stop-color="var(--nappe2)"/></linearGradient></defs><filter id="eau" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".003 .028" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter><clipPath id="h1"><path class="hors-eau" d="M0 0H1440V576H0Z"/></clipPath><g clip-path="url(#h1)"><text x="60" y="300" font-family="League" font-size="236" fill="var(--ink)" textLength="790" lengthAdjust="spacingAndGlyphs">CHACUN SON</text><text x="56" y="690" font-family="League" font-size="478" fill="var(--ink)" textLength="1330" lengthAdjust="spacingAndGlyphs">PARCOURS</text></g><g class="prof"><g filter="url(#eau)"><text x="60" y="300" font-family="League" font-size="236" fill="#a9c9d8" textLength="790" lengthAdjust="spacingAndGlyphs">CHACUN SON</text><text x="56" y="690" font-family="League" font-size="478" fill="#a9c9d8" textLength="1330" lengthAdjust="spacingAndGlyphs">PARCOURS</text></g></g></svg><canvas class="flot" aria-hidden="true" data-y="560" data-trait="3"></canvas><header class="top"><span class="logo"><svg width="36" height="31" viewBox="60 120 910 780" fill="none" stroke="var(--ink)"><path d="M626 181A350 350 0 0 0 181 626M856 576A350 350 0 0 1 282 776" stroke-width="48"/><path d="M122 762C200 670 290 600 378 572C470 585 560 560 645 450C720 355 810 290 900 260" stroke-width="40" stroke-linecap="round"/><g fill="var(--ink)" stroke="none"><circle cx="122" cy="762" r="48"/><circle cx="378" cy="572" r="48"/><circle cx="645" cy="450" r="48"/><circle cx="900" cy="260" r="48"/></g></svg>Trajectify</span><span><b>FR</b>&ensp;EN</span></header>
 <div class="p" style="left:910px;top:134px;width:440px">Quand on commence un traitement pour perdre du poids, les résultats changent d’une personne à l’autre.</div>
@@ -854,10 +857,17 @@ function cadrer() {
   });
   const g = $('.guide', app); if (g) { g.style.left = P.x0 + 30 + 'px'; dessiner2(); dessiner4(ecart); dessiner5(mois5); figer(); }
 }
+// Les barres du navigateur prolongent l'écran : la couleur du haut au-dessus, celle du bas en dessous
+function teindreBords() {
+  const r = !$('#fond').hidden && houle.el?.getBoundingClientRect(), page = y => teinte(teinter('bain'), teinter('papier'), y < r.bottom - r.height / 2 ? 1 : borne((y - r.bottom) / 620, 0, 1)); // le dégradé de .eau2
+  const [haut, bas] = (r ? [page(0), page(innerHeight)] : [courant ? 'papier' : 'ciel', courant === 6 ? 'papier' : courant > 3 ? 'e5' : 'creux'].map(teinter)).map(c => `rgb(${c})`);
+  $$('.lisiere').forEach((e, i) => e.style.backgroundColor = i ? bas : haut);
+  document.documentElement.style.background = bas; $('meta[name=theme-color]').content = haut;
+}
 function arriver(i, geste) {
   courant = i; if (retard3) dessiner3();
   S.forEach((s, k) => { s.hidden = k !== i; if (k !== i) { s.visible = false; const c = $('.flot', s); if (c) c.width = 0; } }); // une toile cachée ne garde pas sa mémoire
-  void S[i].offsetWidth; paraitre(S[i], true); figer();
+  teindreBords(); void S[i].offsetWidth; paraitre(S[i], true); figer();
   $('#etapes').hidden = !i; $('#etapes').classList.toggle('noye', i < 6); $('#suiv').style.visibility = i === S.length - 1 ? 'hidden' : '';
   $('#suiv').textContent = traduire('Continuer'); $('#prec').setAttribute('aria-label', traduire('Étape précédente'));
   $$('#etapes i').forEach((x, k) => x.className = k === i ? 'ici' : ''); avancer();
@@ -1057,7 +1067,7 @@ function ouvrir(h) { if (h) location.hash = h; else { history.pushState(null, ''
 function aiguiller() { const h = demande(); if (h !== page) passage(() => montrer(demande())); }
 function montrer(h) {
   const avantPage = page; page = h; fond.hidden = !h; app.inert = $('#etapes').inert = !!h;
-  if (!h) { document.title = 'Trajectify'; fond.innerHTML = ''; const n = { avis: 'Donner mon avis', mentions: 'Mentions légales', confidentialite: 'Confidentialité' }[avantPage] || 'Aller plus loin'; $(`[data-a="${n}"]`, app)?.focus({ preventScroll: true }); return; }
+  if (!h) { teindreBords(); document.title = 'Trajectify'; fond.innerHTML = ''; const n = { avis: 'Donner mon avis', mentions: 'Mentions légales', confidentialite: 'Confidentialité' }[avantPage] || 'Aller plus loin'; $(`[data-a="${n}"]`, app)?.focus({ preventScroll: true }); return; }
   if (NOMS[h]) lus.add(h);
   const { t, c, air = '', eau } = PAGES[h](), k = ORDRE.indexOf(h), m = MOTS[langue];
   document.title = t.replace(/\.$/, '') + ' - Trajectify';
@@ -1065,7 +1075,7 @@ function montrer(h) {
   fond.innerHTML = `<div class="barre"><button data-f="retour"><span style="rotate:180deg;display:flex">${ic('next')}</span>${m.retour}</button><button class="logo2" data-f="debut">Trajectify</button><button class="theme" data-f="theme"></button><button data-f="langue" lang="${langue === 'fr' ? 'en' : 'fr'}">${langue === 'fr' ? 'English' : 'Français'}</button></div>
     <div class="air"><h1 tabindex="-1">${t}</h1>${c ? `<p class="chapo"><span>${c}</span></p>` : ''}${air}</div>${VAGUE}<div class="eau2">${air.includes('"geant') ? miroir(air) : ''}${eau}${suivant}</div>`;
   nommerThemes(); fond.scrollTop = 0; fond.classList.remove('entre'); void fond.offsetWidth; fond.classList.add('entre'); $$('.eau2>*', fond).forEach((x, i) => x.style.setProperty('--n', Math.min(i, 8) + 2));
-  Object.assign(houle, surface(), { el: $('.houle', fond) }); onduler(0);
+  Object.assign(houle, surface(), { el: $('.houle', fond) }); onduler(0); teindreBords();
   if (h === 'resultats') { niveau = 0; bassin(); } if (h === 'avis') noter();
   $('h1', fond).focus({ preventScroll: true });
 }
@@ -1098,6 +1108,7 @@ fond.addEventListener('click', e => {
   if (b.dataset.f) GESTES[b.dataset.f](); else if (b.dataset.n) { niveau = +b.dataset.n; bassin(); pousser(houle, Math.random(), 1); }
   else if (b.dataset.c) { reponses[1] = reponses[1] === +b.dataset.c ? null : +b.dataset.c; envoye = false; noter(); }
 });
+fond.addEventListener('scroll', teindreBords, { passive: true });
 fond.addEventListener('input', e => { if (e.target.dataset.q) { reponses[e.target.dataset.q] = e.target.value; envoye = false; noter(); } });
 function autreLangue() {
   passage(() => {
@@ -1110,7 +1121,7 @@ function nommerThemes() {
   const v = theme === 'clair' ? 'sombre' : 'clair', dessin = v === 'clair' ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>' : '<path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5a8.8 8.8 0 1 0 10.7 10.7Z"/>';
   $$('.theme').forEach(b => { b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dessin}</svg>`; b.setAttribute('aria-label', { fr: { clair: 'Mode clair', sombre: 'Mode sombre' }, en: { clair: 'Light mode', sombre: 'Dark mode' } }[langue][v]); });
 }
-function mettreTheme(v) { theme = v; document.documentElement.dataset.theme = v; $('meta[name=theme-color]').content = THEMES[v].papier; nommerThemes(); figer(); }
+function mettreTheme(v) { theme = v; document.documentElement.dataset.theme = v; teindreBords(); nommerThemes(); figer(); }
 function autreTheme() { mettreTheme(theme === 'clair' ? 'sombre' : 'clair'); try { sessionStorage.setItem('theme', theme); } catch {} }
 SOMBRE.addEventListener?.('change', e => { let choix; try { choix = sessionStorage.getItem('theme'); } catch {} if (!choix) mettreTheme(e.matches ? 'sombre' : 'clair'); });
 function appliquer() { document.documentElement.lang = langue; }
