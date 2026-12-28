@@ -1075,8 +1075,8 @@ function montrer(h) {
   fond.innerHTML = `<div class="barre"><button data-f="retour"><span style="rotate:180deg;display:flex">${ic('next')}</span>${m.retour}</button><button class="logo2" data-f="debut">Trajectify</button><button class="theme" data-f="theme"></button><button data-f="langue" lang="${langue === 'fr' ? 'en' : 'fr'}">${langue === 'fr' ? 'English' : 'Français'}</button></div>
     <div class="air"><h1 tabindex="-1">${t}</h1>${c ? `<p class="chapo"><span>${c}</span></p>` : ''}${air}</div>${VAGUE}<div class="eau2">${air.includes('"geant') ? miroir(air) : ''}${eau}${suivant}</div>`;
   nommerThemes(); fond.scrollTop = 0; fond.classList.remove('entre'); void fond.offsetWidth; fond.classList.add('entre'); $$('.eau2>*', fond).forEach((x, i) => x.style.setProperty('--n', Math.min(i, 8) + 2));
-  Object.assign(houle, surface(), { el: $('.houle', fond) }); onduler(0); teindreBords();
-  if (h === 'resultats') { niveau = 0; bassin(); } if (h === 'avis') noter();
+  Object.assign(houle, surface(), { el: $('.houle', fond) }); onduler(0);
+  if (h === 'resultats') { niveau = 0; bassin(); } if (h === 'avis') noter(); teindreBords();
   $('h1', fond).focus({ preventScroll: true });
 }
 // Les personnes qui ont atteint le niveau choisi plongent ; les autres restent à la surface
