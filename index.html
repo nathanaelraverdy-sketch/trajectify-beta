@@ -137,7 +137,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .m .depart{left:calc(24px - var(--g))!important;width:calc(342px + 2*var(--g))!important;height:88px;padding:10px 20px 2px;border-radius:26px;flex-wrap:wrap;gap:0;justify-content:space-between;font-size:16px}.m .depart output{order:0;font-size:20px}.m .depart input{--t:34px;flex:1 0 100%}
 .avis{bottom:92px}
 /* Safari sur iPhone colore ses barres d'après ce qui est fixé au bord de l'écran : voir teindreBords */
-.lisiere{display:none;position:fixed;z-index:21;left:0;right:0;top:-12px;height:16px;transition:background-color .6s}.lisiere.bas{top:auto;bottom:-12px}/* Safari ignore un bord de 10 px ou moins : 4 px visibles, le reste hors de l’écran */@media(hover:none){.lisiere{display:block}}
+.lisiere{display:none;position:fixed;z-index:21;left:0;right:0;top:-12px;height:20px;transition:background-color .6s}.lisiere.bas{top:auto;bottom:-16px}/* Safari ignore un bord de 10 px ou moins et lit la couleur à quelques pixels du bord : 8 px visibles en haut, 4 en bas, le reste hors de l’écran */@media(hover:none){.lisiere{display:block}}
 /* Une étape devient la suivante : ses formes sont peintes dessous par reprises.js, ses textes s'effacent, les nouveaux arrivent à la fin */
 #app .rideau.dessous{z-index:auto}#app .reprise,#app .reprise::before{background:none}
 .reprise .flot,.reprise .dyn2>path:nth-of-type(odd),.reprise circle[fill="#ff5a36"],.reprise .tr,.reprise .ap,.reprise .pt{visibility:hidden}
@@ -837,7 +837,7 @@ function passage(changer) {
 }
 
 // Le prototype sans défilement : une étape à la fois, qui remplit l'écran, et une barre pour avancer
-const HAUTEURS = { 1440: [[16, 880], [40, 880], [40, 880], [40, 850], [40, 880], [40, 880], [40, 850]], 390: [[10, 830], [36, 802], [36, 802], [36, 812], [36, 802], [36, 802], [36, 838]] }; // haut et bas du contenu de chaque étape
+const HAUTEURS = { 1440: [[16, 880], [40, 880], [40, 880], [40, 850], [40, 880], [40, 880], [40, 850]], 390: [[10, 842], [36, 802], [36, 802], [36, 812], [36, 802], [36, 802], [36, 838]] }; // haut et bas du contenu de chaque étape
 let courant = 0;
 
 // Met chaque étape à l'échelle de l'écran, puis étire l'eau et le tracé jusqu'aux bords
