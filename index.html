@@ -125,6 +125,13 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .depart input:active::-webkit-slider-thumb{scale:1.15}.depart input:active::-moz-range-thumb{scale:1.15}
 .m .depart{left:calc(24px - var(--g))!important;width:calc(342px + 2*var(--g))!important;height:88px;padding:10px 20px 2px;border-radius:26px;flex-wrap:wrap;gap:0;justify-content:space-between;font-size:16px}.m .depart output{order:0;font-size:20px}.m .depart input{--t:34px;flex:1 0 100%}
 .avis{bottom:92px}
+/* Une étape devient la suivante : ses formes sont peintes dessous par reprises.js, ses textes s'effacent, les nouveaux arrivent à la fin */
+#app .rideau.dessous{z-index:auto}#app .reprise,#app .reprise::before{background:none}
+.reprise .eau,.reprise .dyn2>path:nth-of-type(odd),.reprise circle[fill="#ff5a36"],.reprise .tr,.reprise .ap,.reprise .pt{visibility:hidden}
+.reprise .tr,.reprise .ap{transition:none}.s1.reprise .b{background:none}.s1.reprise .b::before{content:none}
+.vient{animation:vient var(--duree) linear both}@keyframes vient{0%,58%{opacity:0}to{opacity:1}}
+/* Les points rouges de l'étape se confondent avec ceux qui sont peints, au départ et à l'arrivée : ils restent devant les pointillés */
+.adieu.reprise circle[fill="#ff5a36"]{visibility:visible;animation:adieu .12s linear both}.vient circle[fill="#ff5a36"]{visibility:visible;animation:pose var(--duree) linear both}@keyframes pose{0%,92%{opacity:0}to{opacity:1}}
 @media(max-width:759px){.etapes{height:68px;padding:0 20px}.points{gap:6px}.points i{width:7px;height:7px}.points .ici{width:20px}}
 .logo::after{content:'Bêta';font:600 13px Schib;padding:3px 10px;border:1.5px solid currentColor;border-radius:99px}[lang=en] .logo::after{content:'Beta'}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="refraction" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".004 .024" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="44" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
@@ -543,7 +550,7 @@ function verser(m, t) {
   const y = m.y + m.dy, k = W < 500 ? .6 : 1, a = []; for (let i = 0; i <= COLS; i++) a.push([W * i / COLS, y + relief(m, i, t) * k]);
   const d = curve(a); m.eaux.forEach(p => p.setAttribute('d', d + (p.dataset.f ? `V${p.dataset.f}H0Z` : '')));
   if (m.bas && m.pose !== y) { m.pose = y; m.bas.setAttribute('d', `M-20 ${y + 13}H${W + 20}V${P.H + 20}H-20Z`); m.haut.setAttribute('d', `M0 0H${W}V${y + 16}H0Z`); }
-  return a;
+  return m.ligne = a;
 }
 // Le tracé du visiteur, tel qu'il l'a dessiné, et la moyenne : une vague qui part de la gauche, soulève ce tracé puis s'en détache
 const PARCOURS_MOYEN = MOY.map((v, i) => [i / 4, 100 - (100 - v) * 8.7 / (100 - MOY[4])]);
@@ -555,6 +562,7 @@ function verserDeux(m, t) {
     const houle = (Math.sin(u * 11 - t / 900) * 5 + Math.sin(u * 19 - t / 1300) * 2.5) * Math.min(1, u * 8) * (1 - .85 * u ** 6);
     vis.push([x, y]); moy.push([x, mele(y, Y3(valeur(u, PARCOURS_MOYEN)), p) - crete * k + (sillage + houle + m.h[i]) * p * k]);
   }
+  m.lignes = [vis, moy];
   const croise = f => vis.map(([x, y], i) => [x, f(y, moy[i][1])]), haut = m.crete = croise(Math.min), bas = croise(Math.max);
   [haut, bas, moy, vis].forEach((l, i) => m.eaux[i].setAttribute('d', curve(l) + (i < 2 ? `V${m.eaux[i].dataset.f}H0Z` : '')));
   m.s.style.setProperty('--moy', borne((m.temps - 2.3) / .7, 0, 1).toFixed(2));
@@ -618,7 +626,8 @@ const part = (k, r, R) => doux(borne(k * (1 + R) - r * R, 0, 1));
 const lieu = () => $('#fond').hidden ? courant : -1;
 // Surface de l'eau d'une étape, à l'écran ; sans eau, elle est sous le bord
 function rive(n) {
-  const s = S[n], bas = innerHeight + 60; if (!s) return () => bas;
+  const s = S[n], bas = innerHeight + 60;
+  if (!s) { const r = houle.el?.isConnected && houle.el.getBoundingClientRect(), y = r ? borne(r.top + r.height / 2, -90, bas) : bas; return () => y; } // une page : l'eau se pose sur sa surface, et en repart
   const c = cadre(s); if (n === 1) return u => c.y(Y2(valeur(u)));
   if (n === 2) return u => { const l = s.mer?.crete; if (!l) return c.y(Y3(valeur(u))); const i = Math.min(COLS - 1, Math.floor(u * COLS)); return c.y(mele(l[i][1], l[i + 1][1], u * COLS - i)); };
   return () => s.mer ? c.y(s.mer.y + s.mer.dy) : bas;
@@ -725,9 +734,111 @@ function arriver(i, geste) {
 }
 const bloque = () => courant === 1 && !fini();
 function avancer() { $('#suiv').setAttribute('aria-disabled', bloque()); }
-const passer = i => { fermer(); !calme && courant + i === 3 && Math.abs(courant - i) === 1 ? fondre(i) : passage(() => arriver(i, true)); };
+const passer = i => { fermer(); calme || document.hidden || Math.abs(courant - i) !== 1 ? passage(() => arriver(i, true)) : courant + i === 3 ? fondre(i) : reprendre(i); };
 $('#prec').addEventListener('click', () => courant && passer(courant - 1));
 $('#suiv').addEventListener('click', () => !bloque() && courant < S.length - 1 && passer(courant + 1));
+
+// D'une étape à l'autre, rien ne disparaît : ce qui est à l'écran devient l'étape suivante. Chaque reprise se peint sous les textes, selon k (0 : la première étape, 1 : la seconde) ; au retour, k recule
+const DUREES = { 0: 1900, 2: 1900, 3: 2100, 4: 2100, 5: 3000 };
+const etape = (k, a, b) => borne((k - a) / (b - a), 0, 1), hexa = c => [1, 3, 5].map(j => parseInt(c.slice(j, j + 2), 16)), rgba = (c, o = 1) => `rgba(${c},${o.toFixed(3)})`;
+// Passe du dessin d'un groupe à l'écran, d'après un de ses cercles : les groupes sont décalés sur les écrans larges
+const repere = (g, z) => { const c = $('circle', g), b = c.getBoundingClientRect(), x = b.left + b.width / 2 - c.getAttribute('cx') * z, y = b.top + b.height / 2 - c.getAttribute('cy') * z; return ([a, b]) => [x + a * z, y + b * z]; };
+// Vingt-cinq points d'un parcours, lus dans son tracé fait de quatre courbes de même largeur
+function lireTrace(d) {
+  const n = d.match(/-?[\d.]+/g).map(Number);
+  return Array.from({ length: 25 }, (_, j) => { const i = Math.min(3, Math.floor(j / 6)), t = j / 6 - i, w = 1 - t, p = q => w ** 3 * n[i * 6 + q] + 3 * w * w * t * n[i * 6 + 2 + q] + 3 * w * t * t * n[i * 6 + 4 + q] + t ** 3 * n[i * 6 + 6 + q]; return [p(0), p(1)]; });
+}
+// Ce qu'une étape laisse à reprendre, à sa place sur l'écran
+function matiere(n) {
+  const s = S[n], z = s.getBoundingClientRect().width / W, c = cadre(s), o = { z, papier: teinter(n ? 'papier' : 'ciel') };
+  const lire = f => u => { const l = f(), i = Math.min(COLS - 1, Math.floor(u * COLS)); return c.y(mele(l[i][1], l[i + 1][1], u * COLS - i)); };
+  o.rouges = n ? $$(`circle[fill="${RED}"]:not([fill-opacity])`, s).map(e => { const b = e.getBoundingClientRect(), d = 2 * z * e.getAttribute('r'); return { x: b.left + b.width / 2, y: b.top + b.height / 2, l: d, h: d, t: z * e.getAttribute('stroke-width') }; })
+    : [$('.b', s).getBoundingClientRect()].map(b => ({ x: b.left + b.width / 2, y: b.top + b.height / 2, l: b.width, h: b.height, t: 0 }));
+  if (n === 0 || n === 3) { const m = s.mer ||= mer(s); if (!m.ligne) verser(m, 0); o.eaux = [lire(() => m.ligne)]; o.traits = [3 * z]; }
+  if (n === 1) { o.eaux = [rive(1)]; o.traits = [z * $$('.dyn2>path', s)[2].getAttribute('stroke-width')]; }
+  if (n === 2) { const m = s.mer ||= mer(s); if (!m.lignes) verserDeux(m, 0); o.eaux = [0, 1].map(i => lire(() => m.lignes[i])); o.traits = [m.eaux[3], m.eaux[2]].map(e => z * e.getAttribute('stroke-width')); }
+  if (n === 4) { const poids = $$('[data-v]', s); o.six = $$('g.q', s).map((g, i) => { const R = repere(g, z), t = $('.tr', g); return { l: lireTrace(t.getAttribute('d')).map(R), y: R([0, +$('.ap', g).getAttribute('d').match(/V([\d.]+)/)[1]])[1], t: z * t.getAttribute('stroke-width'), v: +poids[i].dataset.v }; }); }
+  if (n === 5) o.cent = $$('.pt', s).map(e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, r: z * e.getAttribute('r'), c: teinter(e.getAttribute('fill').slice(6, -1)) }; }); // var(--g0) : g0
+  if (n === 6) { const g = $('.evt', s), R = repere(g, z), l = $$('.tr', g).map(e => ({ l: lireTrace(e.getAttribute('d')).map(R), t: z * e.getAttribute('stroke-width') })); o.moyenne = l.pop(); o.parcours = l.sort((a, b) => a.l[24][1] - b.l[24][1]); } // du plus lourd au plus léger, comme les cent points
+  return o;
+}
+const emplir = (d, c) => { R2.fillStyle = c; R2.fill(new Path2D(d)); }, ligner = (d, c, l) => { R2.strokeStyle = c; R2.lineWidth = l; R2.stroke(new Path2D(d)); };
+const joindre = l => l.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(''), rondelle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const degrade = (y, fin, tons) => { const g = R2.createLinearGradient(0, y, 0, fin); tons.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+// Le rouge, une personne ou le bouton pour avancer, glisse vers sa nouvelle place, se partage ou se rassemble ; le bouton se ramasse d'abord en un point
+function peindreRouges(a, b, k) {
+  const n = Math.max(a.length, b.length), de = (l, i) => l[Math.floor(i * l.length / n)];
+  for (let i = 0; i < n; i++) {
+    const [q, r] = [de(a, i), de(b, i)], pilule = q.l !== q.h, p = part(pilule ? etape(k, .12, 1) : k, n > 1 ? i / (n - 1) : 0, .25), v = e => mele(q[e], r[e], p), forme = pilule ? lisse(etape(k, 0, .34)) : p, l = mele(q.l, r.l, forme), h = Math.min(l, mele(q.h, r.h, forme)), c = h / 2, d = `M${v('x') - l / 2 + c} ${v('y') - c}h${l - h}a${c} ${c} 0 0 1 0 ${h}h${h - l}a${c} ${c} 0 0 1 0 ${-h}Z`;
+    emplir(d, RED); if (v('t') > .1) ligner(d, '#fff', v('t'));
+  }
+}
+// La même vague que pour la moyenne : elle part de la gauche et laisse l'eau à son nouveau niveau
+function peindreEau(a, b, k, t) {
+  const h = innerHeight, tel = W < 500 ? .6 : 1, n = Math.max(a.eaux.length, b.eaux.length), front = 1.4 * lisse(k), vie = Math.sqrt(Math.max(0, Math.sin(Math.PI * k)));
+  const lignes = Array.from({ length: n }, (_, j) => Array.from({ length: NP + 1 }, (_, i) => {
+    const u = i / NP, p = lisse(borne((front - u) / .3, 0, 1)), A = a.eaux[j] || a.eaux[0], B = b.eaux[j] || b.eaux[0];
+    const crete = 74 * Math.exp(-(((u - front + .13) / .1) ** 2)) * Math.min(1, front * 4) * (1 - j * .35), sillage = (Math.sin((u - front) * 24) * 14 * Math.exp((u - front) * 1.6) + Math.sin(u * 11 - t / 500) * 5) * p;
+    return [innerWidth * u, mele(A(u), B(u), p) - (crete - sillage) * vie * tel];
+  }));
+  const corps = (f, tons) => { const l = lignes[0].map(([x, y], i) => [x, f(y, (lignes[1] || lignes[0])[i][1])]); emplir(joindre(l) + `V${h + 20}H0Z`, degrade(Math.min(...l.map(p => p[1])), h, tons.map(([o, c]) => [o, rgba(teinter(c))]))); };
+  if (n > 1) corps(Math.min, [[0, 'nappe'], [1, 'nappe2']]);
+  corps(Math.max, [[0, 'haut'], [.35, 'milieu'], [1, 'creux']]);
+  for (let j = n - 1; j >= 0; j--) ligner(joindre(lignes[j]), '#fff', mele(a.traits[j] || a.traits[0], b.traits[j] || b.traits[0], k));
+}
+const REPRISES = {
+  // Accueil et tracé : l'eau du titre devient celle du tracé, le bouton devient le point de départ
+  0(a, b, k, t) { peindreEau(a, b, k, t); peindreRouges(a.rouges, b.rouges, k); },
+  // Moyenne et deux personnes : les deux eaux se rejoignent à la moyenne, le point se partage en deux personnes
+  2(a, b, k, t) { peindreEau(a, b, k, t); peindreRouges(a.rouges, b.rouges, etape(k, .15, 1)); },
+  // Deux personnes et six parcours : l'eau se partage en six, et chaque surface devient un parcours
+  3(a, b, k, t) {
+    const w = innerWidth, h = innerHeight, eau = a.eaux[0], sommet = Math.min(...Array.from({ length: COLS + 1 }, (_, i) => eau(i / COLS))), tons = ['haut', 'milieu', 'creux'].map(teinter), aire = teinter('aire'), traits = [];
+    b.six.forEach((s, i) => {
+      const p = part(k, i / 5, .35), vie = Math.sin(Math.PI * p), bas = mele(h + 20, s.y, p);
+      const l = s.l.map(([x, y], j) => { const u = (i + j / 24) / 6; return [mele(u * w + (j === 24 ? .6 : j ? 0 : -.6), x, p), mele(eau(u), y, p) + Math.sin(j / 4 - t / 260) * 9 * vie]; });
+      emplir(joindre(l) + `V${bas}H${l[0][0]}Z`, degrade(mele(sommet, Math.min(...l.map(q => q[1])), p), mele(h, Math.max(bas, s.y + 1), p), tons.map((c, j) => [[0, .35, 1][j], rgba(teinte(c, aire, p), mele(1, .45, p))])));
+      traits.push([joindre(l), rgba(teinte([255, 255, 255], teinter('teal'), p)), mele(a.traits[0], s.t, p)]);
+    });
+    traits.forEach(x => ligner(...x)); peindreRouges(a.rouges, b.rouges, k);
+  },
+  // Six parcours et cent personnes : chaque tracé s'égrène en points, qui se rangent par kilos perdus
+  4(a, b, k) {
+    const teal = teinter('teal'), aire = teinter('aire'), rang = [...a.six].sort((p, q) => q.v - p.v), debut = c => Math.ceil(c * 100 / 6), reste = 1 - etape(k, .02, .3), rouge = a.rouges[0];
+    if (reste) a.six.forEach(s => { emplir(joindre(s.l) + `V${s.y}H${s.l[0][0]}Z`, rgba(aire, .45 * reste)); ligner(joindre(s.l), rgba(teal, reste), s.t); });
+    b.cent.map((q, i) => {
+      const c = Math.floor(i * 6 / 100), s = rang[c], n = debut(c + 1) - debut(c), u = (i - debut(c)) / (n - 1) * 24, j = Math.min(23, Math.floor(u)), bout = i === debut(c + 1) - 1, p = part(k, (i * 7 % 10) / 14 + i / 350, .7), [x, y] = [0, 1].map(e => mele(s.l[j][e], s.l[j + 1][e], u - j));
+      return { bout, p, x: mele(x, q.x, p), y: mele(y, q.y, p) - Math.sin(Math.PI * p) * 46 * a.z, r: mele(bout ? rouge.l / 2 : s.t / 2, q.r, bout ? p : etape(k, 0, .4)), c: teinte(bout ? hexa(RED) : teal, q.c, p) };
+    }).sort((p, q) => p.bout - q.bout).forEach(o => { const d = rondelle(o.x, o.y, o.r); emplir(d, rgba(o.c)); if (o.bout && o.p < 1) ligner(d, rgba([255, 255, 255], 1 - o.p), rouge.t); });
+  },
+  // Cent personnes et cent parcours : elles se rejoignent au départ, puis chacune trace le sien
+  5(a, b, k) {
+    const teal = teinter('teal'), origine = b.parcours[0].l[0], point = b.rouges[0], jusqua = (l, p) => { const u = p * 24, j = Math.min(23, Math.floor(u)); return [...l.slice(0, j + 1), [0, 1].map(e => mele(l[j][e], l[j + 1][e], u - j))]; };
+    const gens = a.cent.map((q, i) => {
+      const r = i * 37 % 100 / 100, va = part(etape(k, 0, .45), r, .5), avance = part(etape(k, .36, 1), r, .35), s = b.parcours[i], l = avance && jusqua(s.l, avance); if (l) ligner(joindre(l), rgba(teal, .22), s.t);
+      const [x, y] = l ? l[l.length - 1] : [mele(q.x, origine[0], va), mele(q.y, origine[1], va) - Math.sin(Math.PI * va) * 60 * a.z]; return [x, y, mele(q.r, 4 * b.z, va) * (1 - etape(avance, .85, 1)), q.c];
+    });
+    const m = doux(etape(k, .5, 1)); if (m) ligner(joindre(jusqua(b.moyenne.l, m)), rgba(teinter('ink')), b.moyenne.t);
+    gens.forEach(([x, y, r, c]) => r > .1 && emplir(rondelle(x, y, r), rgba(c)));
+    const g = lisse(etape(k, .16, .45)); if (g) { const d = rondelle(point.x, point.y, point.l / 2 * g); emplir(d, RED); ligner(d, '#fff', point.t * g); }
+  },
+};
+function reprendre(i) {
+  if (enCours) enCours();
+  const de = courant, sens = i > de, n = Math.min(i, de), quittee = matiere(de), f = S[de].cloneNode(true), s = S[i], t0 = performance.now();
+  f.classList.add('adieu', 'reprise'); f.inert = true; f.setAttribute('aria-hidden', 'true'); $$('[id="dep"]', f).forEach(e => e.removeAttribute('id'));
+  // L'étape qui arrive est déjà posée : son propre récit d'ouverture n'a plus lieu d'être
+  vus.add(s); s.classList.add('vu', 'reprise', 'vient'); s.mer = mer(s); s.debut = t0 - 1e5; if (i === 0) $$('.w', s).forEach(x => x.style.opacity = 1); if (i === 3) dessiner4(ecart); if (i === 5) s.classList.add('verse');
+  s.style.setProperty('--duree', DUREES[n] + 'ms'); arriver(i, true); app.prepend(rideau); app.append(f); rideau.classList.add('dessous'); rideau.hidden = false;
+  const venue = matiere(i), [a, b] = sens ? [quittee, venue] : [venue, quittee]; let arrete = false;
+  const clore = () => { if (arrete) return; arrete = true; clearTimeout(garde); f.remove(); s.classList.remove('reprise', 'vient'); rideau.hidden = true; rideau.classList.remove('dessous'); document.body.append(rideau); if (enCours === clore) enCours = null; };
+  const garde = setTimeout(clore, 6000); enCours = clore;
+  (function pas(t) {
+    if (arrete) return; const e = borne((t - t0) / DUREES[n], 0, 1), k = sens ? e : 1 - e; if (e === 1 || S[i] !== s) return clore();
+    R2.clearRect(0, 0, innerWidth, innerHeight); emplir(`M0 0H${innerWidth}V${innerHeight}H0Z`, rgba(teinte(a.papier, b.papier, lisse(k))));
+    REPRISES[n](a, b, k, t); requestAnimationFrame(pas);
+  })(t0);
+}
 
 addEventListener('resize', monter); monter(); if (!calme) requestAnimationFrame(typeof fluide === "function" ? fluide : vivre);
 
